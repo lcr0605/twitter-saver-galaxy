@@ -6,7 +6,7 @@ import android.net.Uri
 import android.os.Environment
 
 object Downloader {
-    private const val FOLDER = "TwitterSaver"
+    const val FOLDER = "TwitterSaver"
 
     /** 백그라운드 스레드에서 호출 (사진은 최고화질 확인용 HEAD 요청을 함) */
     fun enqueue(ctx: Context, tweet: Tweet, items: List<Pair<Int, MediaItem>>) {
@@ -27,8 +27,9 @@ object Downloader {
                 .setDescription("트윗 저장")
                 .setMimeType(mime)
                 .addRequestHeader("User-Agent", "TwitterSaver/1.0 (Android)")
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalPublicDir(dir, "$FOLDER/$name")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
+                // 앱 전용 임시 폴더에 받고, 완료 후 DownloadReceiver 가 갤러리에 등록
+                .setDestinationInExternalFilesDir(ctx, dir, name)
             dm.enqueue(req)
         }
     }

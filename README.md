@@ -18,7 +18,8 @@
 ## 동작 방식
 - `ShareActivity`: `ACTION_SEND text/plain` 공유 대상, 반투명 하단 시트 UI
 - `TweetApi`: 링크 → 트윗 ID 추출 → `api.fxtwitter.com` 조회, 실패하면 `api.vxtwitter.com`으로 재시도 (로그인·API키 불필요)
-- `Downloader`: 시스템 `DownloadManager`로 저장 (알림창에서 진행률 표시)
+- `Downloader`: 시스템 `DownloadManager`로 앱 전용 임시 폴더에 받음 (알림 없음)
+- `DownloadReceiver`: 완료되면 영상 mp4 헤더 시각(`Mp4Time`)을 지금으로 바꾸고 갤러리에 등록 → **갤러리 날짜 = 다운로드한 시점**, 임시 파일 삭제
 - 외부 라이브러리 없음 (Kotlin stdlib만 사용)
 
 ## 빌드

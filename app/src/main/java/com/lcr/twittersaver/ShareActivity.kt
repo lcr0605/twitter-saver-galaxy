@@ -1,0 +1,229 @@
+package com.lcr.twittersaver
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.LruCache
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.Button
+import android.widget.GridView
+import android.widget.ImageView
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
+import java.util.concurrent.Executors
+import kotlin.math.min
+
+class ShareActivity : Activity() {
+
+    private val main = Handler(Looper.getMainLooper())
+    private val io = Executors.newFixedThreadPool(4)
+    private val thumbs = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
+
+    private lateinit var tweet: Tweet
+    private val selected = mutableSetOf<Int>()
+
+    private lateinit var topBar: View
+    private lateinit var title: TextView
+    private lateinit var selectAll: TextView
+    private lateinit var downloadBtn: Button
+    private lateinit var grid: GridView
+    private lateinit var status: View
+    private lateinit var statusText: TextView
+    private lateinit var progress: ProgressBar
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_share)
+        topBar = findViewById(R.id.topBar)
+        title = findViewById(R.id.title)
+        selectAll = findViewById(R.id.selectAll)
+        downloadBtn = findViewById(R.id.downloadBtn)
+        grid = findViewById(R.id.grid)
+        status = findViewById(R.id.status)
+        statusText = findViewById(R.id.statusText)
+        progress = findViewById(R.id.progress)
+
+        // 시트 바깥 탭하면 닫기
+        findViewById<View>(R.id.root).setOnClickListener { finish() }
+
+        handle(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    private fun handle(intent: Intent) {
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+        val parsed = TweetApi.parse(text)
+        if (parsed == null) {
+            showMessage("트윗 링크를 찾지 못했어요")
+            return
+        }
+        val (user, id) = parsed
+        io.execute {
+            try {
+                val t = TweetApi.fetch(user, id)
+                main.post { onLoaded(t) }
+            } catch (e: Exception) {
+                main.post { showMessage("불러오기 실패\n${e.message ?: ""}".trim()) }
+            }
+        }
+    }
+
+    private fun onLoaded(t: Tweet) {
+        tweet = t
+        if (t.media.isEmpty()) {
+            Toast.makeText(this, "이 트윗에는 사진/영상이 없어요", Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
+        // 영상(GIF 포함)만 있으면 → 바로 최고화질 다운로드
+        if (t.media.all { it.type != MediaItem.Type.PHOTO }) {
+            val items = t.media.withIndex().map { it.index to it.value }
+            startDownload(items)
+            val q = t.media.first().let { qualityLabel(it) }
+            Toast.makeText(this, "영상 다운로드 시작 ($q)", Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
+        // 사진(또는 사진+영상) → 선택 목록
+        selected.clear()
+        selected.addAll(t.media.indices)
+        showGrid()
+    }
+
+    private fun showGrid() {
+        status.visibility = View.GONE
+        topBar.visibility = View.VISIBLE
+        grid.visibility = View.VISIBLE
+
+        val count = tweet.media.size
+        val cols = if (count == 1) 1 else 2
+        grid.numColumns = cols
+
+        // GridView는 wrap_content가 안 먹으니 높이를 직접 계산 (화면 65%까지)
+        val dm = resources.displayMetrics
+        val pad = (12 * dm.density).toInt() * 2
+        val gap = (4 * dm.density).toInt()
+        val cell = (dm.widthPixels - pad - gap * (cols - 1)) / cols
+        val rows = (count + cols - 1) / cols
+        val h = rows * cell + (rows - 1) * gap
+        grid.layoutParams = grid.layoutParams.apply { height = min(h, (dm.heightPixels * 0.65).toInt()) }
+
+        grid.adapter = adapter
+        grid.setOnItemClickListener { _, _, pos, _ ->
+            if (!selected.remove(pos)) selected.add(pos)
+            adapter.notifyDataSetChanged()
+            refreshBar()
+        }
+        selectAll.setOnClickListener {
+            if (selected.size == count) selected.clear() else selected.addAll(tweet.media.indices)
+            adapter.notifyDataSetChanged()
+            refreshBar()
+        }
+        downloadBtn.setOnClickListener {
+            val items = selected.sorted().map { it to tweet.media[it] }
+            startDownload(items)
+            Toast.makeText(this, "${items.size}개 다운로드 시작 (최고화질)", Toast.LENGTH_SHORT).show()
+            finish()
+        }
+        refreshBar()
+    }
+
+    private fun refreshBar() {
+        val count = tweet.media.size
+        title.text = "${count}개 중 ${selected.size}개 선택"
+        selectAll.text = if (selected.size == count) "선택 해제" else "전체 선택"
+        downloadBtn.isEnabled = selected.isNotEmpty()
+    }
+
+    private fun startDownload(items: List<Pair<Int, MediaItem>>) {
+        val t = tweet
+        val app = applicationContext
+        // Activity가 닫혀도 계속되도록 별도 스레드 (DownloadManager가 실제 다운로드 담당)
+        Thread {
+            try {
+                Downloader.enqueue(app, t, items)
+            } catch (e: Exception) {
+                main.post { Toast.makeText(app, "다운로드 실패: ${e.message}", Toast.LENGTH_LONG).show() }
+            }
+        }.start()
+    }
+
+    private fun showMessage(msg: String) {
+        topBar.visibility = View.GONE
+        grid.visibility = View.GONE
+        status.visibility = View.VISIBLE
+        progress.visibility = View.GONE
+        statusText.text = msg
+    }
+
+    private fun qualityLabel(m: MediaItem): String {
+        val short = min(m.width, m.height)
+        return when {
+            m.width <= 0 || m.height <= 0 -> "최고화질"
+            m.type == MediaItem.Type.PHOTO -> "${m.width}×${m.height}"
+            short >= 2160 -> "4K"
+            else -> "${short}p"
+        }
+    }
+
+    private val adapter = object : BaseAdapter() {
+        override fun getCount() = tweet.media.size
+        override fun getItem(position: Int) = tweet.media[position]
+        override fun getItemId(position: Int) = position.toLong()
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val v = convertView ?: layoutInflater.inflate(R.layout.item_media, parent, false)
+            val m = tweet.media[position]
+            val img = v.findViewById<ImageView>(R.id.thumb)
+            val check = v.findViewById<ImageView>(R.id.check)
+            val dim = v.findViewById<View>(R.id.dim)
+            val badge = v.findViewById<TextView>(R.id.badge)
+
+            val on = position in selected
+            check.setImageResource(if (on) R.drawable.check_on else R.drawable.check_off)
+            dim.visibility = if (on) View.GONE else View.VISIBLE
+
+            badge.visibility = View.VISIBLE
+            badge.text = when (m.type) {
+                MediaItem.Type.PHOTO -> qualityLabel(m)
+                MediaItem.Type.VIDEO -> "▶ 영상 ${qualityLabel(m)}"
+                MediaItem.Type.GIF -> "GIF"
+            }
+            loadThumb(img, m.thumbUrl)
+            return v
+        }
+    }
+
+    private fun loadThumb(view: ImageView, url: String) {
+        view.tag = url
+        thumbs.get(url)?.let { view.setImageBitmap(it); return }
+        view.setImageDrawable(null)
+        if (url.isEmpty()) return
+        io.execute {
+            val bmp = try {
+                val bytes = TweetApi.httpBytes(url)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            } catch (_: Exception) { null } ?: return@execute
+            thumbs.put(url, bmp)
+            main.post { if (view.tag == url) view.setImageBitmap(bmp) }
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        io.shutdownNow()
+    }
+}

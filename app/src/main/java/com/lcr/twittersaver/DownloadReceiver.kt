@@ -12,6 +12,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
 import java.io.File
+import java.io.IOException
 import java.io.RandomAccessFile
 
 /**
@@ -28,7 +29,8 @@ class DownloadReceiver : BroadcastReceiver() {
         val pending = goAsync()
         val app = context.applicationContext
         Thread {
-            try { publish(app, id) } catch (e: Exception) { Log.w(TAG, "publish failed", e) }
+            try { publish(app, id); Progress.done(id) }
+            catch (e: Exception) { Log.w(TAG, "publish failed", e); Progress.failed(id, "저장 실패: ${e.message}") }
             finally { pending.finish() }
         }.start()
     }
@@ -38,15 +40,15 @@ class DownloadReceiver : BroadcastReceiver() {
         var local: File? = null
         var mime = ""
         dm.query(DownloadManager.Query().setFilterById(id))?.use { c ->
-            if (!c.moveToFirst()) return
+            if (!c.moveToFirst()) throw IOException("다운로드 기록이 없어요")
             if (c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) != DownloadManager.STATUS_SUCCESSFUL) {
-                dm.remove(id); return
+                val reason = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                dm.remove(id); throw IOException("다운로드 오류 ($reason)")
             }
             mime = c.getString(c.getColumnIndexOrThrow(DownloadManager.COLUMN_MEDIA_TYPE)).orEmpty()
             c.getString(c.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI))?.let { local = File(Uri.parse(it).path!!) }
         }
-        val file = local ?: return
-        if (!file.exists()) return
+        val file = local?.takeIf { it.exists() } ?: throw IOException("받은 파일이 없어요")
         val now = System.currentTimeMillis()
         val isVideo = mime.startsWith("video") || file.extension == "mp4"
 

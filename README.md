@@ -1,9 +1,9 @@
-# TwitterSaver
+# TwitterSaver for Galaxy
 
-An Android share-sheet app that saves videos and photos from X (Twitter) posts in the **highest quality** available. Built for and tested on a Samsung Galaxy phone.
+A share-sheet app for Samsung Galaxy phones that saves videos and photos from X (Twitter) posts in the **highest quality** available.
 
 ## Download
-**[⬇ Download TwitterSaver.apk (latest)](https://github.com/lcr0605/twitter-saver/releases/latest/download/TwitterSaver.apk)** · [All releases](https://github.com/lcr0605/twitter-saver/releases)
+**[⬇ Download TwitterSaver.apk (latest)](https://github.com/lcr0605/twitter-saver-galaxy/releases/latest/download/TwitterSaver.apk)** · [All releases](https://github.com/lcr0605/twitter-saver-galaxy/releases)
 
 Open the downloaded file on your phone and allow "Install unknown apps" if prompted. (Android 8.0+)
 

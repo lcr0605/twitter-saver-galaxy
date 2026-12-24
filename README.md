@@ -2,6 +2,12 @@
 
 갤럭시(안드로이드)에서 X(트위터) 게시물의 영상·사진을 **최고화질**로 저장하는 공유 단축 앱.
 
+## 다운로드
+**[⬇ TwitterSaver.apk 다운로드 (최신 버전)](https://github.com/lcr0605/twitter-saver/releases/latest/download/TwitterSaver.apk)** · [모든 버전](https://github.com/lcr0605/twitter-saver/releases)
+
+비공개 저장소라서 권한이 있는 GitHub 계정으로 로그인한 브라우저에서만 받아집니다.
+받은 파일을 폰에서 열고, 물어보면 "출처를 알 수 없는 앱 설치"를 허용하세요. (Android 8.0 이상)
+
 ## 사용법
 1. X 앱에서 게시물 → **공유** → 목록에서 **트윗 저장** 선택
 2. 영상/GIF만 있는 게시물 → 바로 다운로드 시작 (가장 높은 비트레이트 mp4)

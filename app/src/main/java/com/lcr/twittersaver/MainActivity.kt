@@ -4,21 +4,27 @@ import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
-import android.widget.Toast
+import android.widget.TextView
 
 class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         val input = findViewById<EditText>(R.id.urlInput)
-        findViewById<Button>(R.id.goBtn).setOnClickListener {
+        val error = findViewById<TextView>(R.id.urlError)
+        val go = findViewById<Button>(R.id.goBtn)
+        input.setOnEditorActionListener { _, _, _ -> go.performClick(); true }
+        go.setOnClickListener {
             val text = input.text.toString()
             if (TweetApi.parse(text) == null) {
-                Toast.makeText(this, "트윗 링크가 아니에요", Toast.LENGTH_SHORT).show()
+                error.text = if (text.isBlank()) "링크를 먼저 붙여넣어 주세요" else "트윗 링크가 아니에요"
+                error.visibility = View.VISIBLE
                 return@setOnClickListener
             }
+            error.visibility = View.GONE
             startActivity(Intent(this, ShareActivity::class.java)
                 .setAction(Intent.ACTION_SEND).setType("text/plain")
                 .putExtra(Intent.EXTRA_TEXT, text))

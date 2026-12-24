@@ -1,10 +1,10 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_enabled="false">
-        <shape><solid android:color="#A9D6F7" /><corners android:radius="18dp" /></shape>
+        <shape><solid android:color="@color/accent_disabled" /><corners android:radius="14dp" /></shape>
     </item>
     <item>
         <ripple android:color="#33FFFFFF">
-            <item><shape><solid android:color="#1D9BF0" /><corners android:radius="18dp" /></shape></item>
+            <item><shape><solid android:color="@color/accent" /><corners android:radius="14dp" /></shape></item>
         </ripple>
     </item>
 </selector>
